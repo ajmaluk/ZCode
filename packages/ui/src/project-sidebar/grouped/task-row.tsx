@@ -42,27 +42,7 @@ import { useOptionalTabStore } from "@/store/TabStoreProvider.js";
 import { isWorkspaceReadOnly } from "@/store/tabStore.js";
 import { TaskTitleOverflowText } from "@/components/TaskTitleOverflowText.js";
 
-function GroupedTaskRowComponent({
-  task,
-  currentGroupId,
-  groups,
-  remoteSessionId,
-  isActive,
-  isMobileActive,
-  workspaceLabel,
-  onSelectTask,
-  onCloseTask,
-  onOpenFileTree,
-  onMoveTaskToGroup,
-  onMoveTaskToTop,
-  onStartRenameTask,
-  onArchiveTask,
-  onMarkTaskAsUnread,
-  dragId,
-  dragging,
-  dragOverlay,
-  tooltipsDisabled,
-}: {
+interface GroupedTaskRowProps {
   task: ZCodeTaskMeta;
   currentGroupId?: string;
   groups: TaskGroupMenuItem[];
@@ -82,7 +62,18 @@ function GroupedTaskRowComponent({
   dragging?: boolean;
   dragOverlay?: boolean;
   tooltipsDisabled?: boolean;
-}) {
+}
+
+function useGroupedTaskRowDisplay({
+  task,
+  remoteSessionId,
+  isActive,
+  onOpenFileTree,
+  dragOverlay,
+}: Pick<
+  GroupedTaskRowProps,
+  "task" | "remoteSessionId" | "isActive" | "onOpenFileTree" | "dragOverlay"
+>) {
   const { intl } = useZCodeIntl();
   const presentation = useContext(ProjectTaskListContext);
   const workspaceActionsDisabled = useOptionalTabStore((state) =>
@@ -156,27 +147,58 @@ function GroupedTaskRowComponent({
       />
     ) : null;
 
-  const taskRow = (
+  return {
+    intl,
+    presentation,
+    workspaceActionsDisabled,
+    workspaceActionsDisabledReason,
+    snoozeInteractionAutoResolution,
+    workspaceKey,
+    taskActivity,
+    hasPendingInteraction,
+    canOpenFileTree,
+    taskAttentionDisplay,
+    leadingIndicator,
+    taskTitle,
+    taskTimeLabel,
+    isTaskCron,
+    isTaskOffPeak,
+    worktreeLabel,
+    statusDotClassName,
+    canShowHoverActions,
+    workflowRunLinesNode,
+  };
+}
+
+function GroupedTaskRowOverlay(props: GroupedTaskRowProps) {
+  const { task, isActive, dragging } = props;
+  const {
+    intl,
+    hasPendingInteraction,
+    taskAttentionDisplay,
+    leadingIndicator,
+    taskTitle,
+    taskTimeLabel,
+    isTaskCron,
+    isTaskOffPeak,
+    statusDotClassName,
+  } = useGroupedTaskRowDisplay(props);
+
+  return (
     <div
-      role={dragOverlay ? undefined : "button"}
-      tabIndex={dragOverlay ? undefined : 0}
-      data-mobile-active-task={!dragOverlay && isMobileActive ? "true" : undefined}
+      role={undefined}
+      tabIndex={undefined}
+      data-mobile-active-task={undefined}
       className={cn(
         "group/task-row",
         TASK_GROUP_ROW_CLASS,
-        dragOverlay
-          ? "pointer-events-none cursor-grabbing border border-border bg-background shadow-lg opacity-100"
-          : "cursor-pointer",
-        isActive ? "bg-selected" : canShowHoverActions && "hover:bg-surface-hover",
+        "pointer-events-none cursor-grabbing border border-border bg-background shadow-lg opacity-100",
+        isActive ? "bg-selected" : false,
         dragging && "opacity-0",
       )}
     >
       <span className={TASK_GROUP_ROW_LINE_CLASS}>
-        <TaskTitleOverflowText
-          as="span"
-          className="text-foreground"
-          title={dragOverlay ? undefined : taskTitle}
-        >
+        <TaskTitleOverflowText as="span" className="text-foreground" title={undefined}>
           {/* Bugfix: grouped task 标题超出时不要显示省略号，右侧渐隐能保留标题连续性，避免和右侧状态元信息挤在一起。 */}
           {taskTitle}
         </TaskTitleOverflowText>
@@ -185,24 +207,14 @@ function GroupedTaskRowComponent({
             <TaskInteractionBadge
               interaction={task.pendingInteraction}
               formatMessage={(id) => intl.formatMessage({ id })}
-              onSnoozeCountdown={dragOverlay ? undefined : snoozeInteractionAutoResolution}
+              onSnoozeCountdown={undefined}
             />
           ) : taskAttentionDisplay ? (
-            <Badge
-              className={cn(
-                "h-5 border-transparent bg-success/14 px-2 text-ui-base font-medium text-success dark:bg-success/18",
-                canShowHoverActions && "group-hover/task-row:hidden",
-              )}
-            >
+            <Badge className="h-5 border-transparent bg-success/14 px-2 text-ui-base font-medium text-success dark:bg-success/18">
               {taskAttentionDisplay}
             </Badge>
           ) : null}
-          <span
-            className={cn(
-              "flex shrink-0 items-center gap-1",
-              canShowHoverActions && "group-hover/task-row:hidden",
-            )}
-          >
+          <span className="flex shrink-0 items-center gap-1">
             {leadingIndicator === "loading" ? (
               <LoaderCircle className="size-3.5 animate-spin text-foreground-subtle" />
             ) : statusDotClassName ? (
@@ -230,9 +242,49 @@ function GroupedTaskRowComponent({
       </span>
     </div>
   );
+}
 
-  // DragOverlay 高频渲染时只返回纯展示节点，避免隐藏 action tooltip 的 Radix ref 循环和 task 路径 RPC。
-  if (dragOverlay) return taskRow;
+function GroupedTaskRowInteractive(props: GroupedTaskRowProps) {
+  const {
+    task,
+    currentGroupId,
+    groups,
+    remoteSessionId,
+    isActive,
+    isMobileActive,
+    workspaceLabel,
+    onSelectTask,
+    onCloseTask,
+    onOpenFileTree,
+    onMoveTaskToGroup,
+    onMoveTaskToTop,
+    onStartRenameTask,
+    onArchiveTask,
+    onMarkTaskAsUnread,
+    dragId,
+    dragging,
+    dragOverlay,
+    tooltipsDisabled,
+  } = props;
+  const {
+    intl,
+    presentation,
+    workspaceActionsDisabled,
+    workspaceActionsDisabledReason,
+    snoozeInteractionAutoResolution,
+    workspaceKey,
+    hasPendingInteraction,
+    canOpenFileTree,
+    taskAttentionDisplay,
+    leadingIndicator,
+    taskTitle,
+    taskTimeLabel,
+    isTaskCron,
+    isTaskOffPeak,
+    worktreeLabel,
+    statusDotClassName,
+    workflowRunLinesNode,
+  } = useGroupedTaskRowDisplay(props);
 
   const [contextMenuOpen, setContextMenuOpen] = useState(false);
   const [taskRowHovered, setTaskRowHovered] = useState(false);
@@ -528,5 +580,13 @@ function GroupedTaskRowComponent({
       ) : null}
     </ContextMenu>
   );
+}
+
+// 修复 rules-of-hooks：将纯展示 DragOverlay 与交互行拆分为独立组件，避免早返回跳过 hooks。
+function GroupedTaskRowComponent(props: GroupedTaskRowProps) {
+  if (props.dragOverlay) {
+    return <GroupedTaskRowOverlay {...props} />;
+  }
+  return <GroupedTaskRowInteractive {...props} />;
 }
 export const GroupedTaskRow = memo(GroupedTaskRowComponent);

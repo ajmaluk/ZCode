@@ -44,6 +44,7 @@ export async function prepareTasksIndexStorage(
   const db = new DatabaseSync(path);
   let failure: unknown;
   let migration: DatabaseMigrationFacts | undefined;
+  let closeDbFailure: unknown;
   try {
     db.exec("PRAGMA busy_timeout = 25");
     db.exec("PRAGMA foreign_keys = ON");
@@ -96,9 +97,11 @@ export async function prepareTasksIndexStorage(
     try {
       db.close();
     } catch (error) {
-      if (!failure) throw error;
+      // 修复 no-unsafe-finally：不在 finally 内直接 throw，避免覆盖 try/catch 的控制流。
+      closeDbFailure = error;
     }
   }
+  if (!failure && closeDbFailure) throw closeDbFailure;
   markTasksStorageMigrated(path);
   const repos = [
     new TaskIndexRepo(settings, undefined, path, LOCK_WAIT_MS),
@@ -106,6 +109,7 @@ export async function prepareTasksIndexStorage(
     new OffPeakTaskRepo(path, LOCK_WAIT_MS),
   ];
   let preparationFailure: unknown;
+  let closeReposFailure: unknown;
   try {
     // 这些是原本就在初始化时执行的修复，不创建新的迁移或改变已有事务边界。
     for (const repo of repos) await repo.ensureReady();
@@ -113,16 +117,15 @@ export async function prepareTasksIndexStorage(
     preparationFailure = error;
     throw error;
   } finally {
-    let closeFailure: unknown;
     for (const repo of repos) {
       try {
         repo.close({ throwOnError: true });
       } catch (error) {
-        closeFailure ??= error;
+        closeReposFailure ??= error;
       }
     }
-    if (!preparationFailure && closeFailure) throw closeFailure;
   }
+  if (!preparationFailure && closeReposFailure) throw closeReposFailure;
   markTasksStoragePrepared(path);
   report("ready", migration);
 }

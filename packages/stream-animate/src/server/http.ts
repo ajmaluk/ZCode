@@ -1,7 +1,7 @@
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { dirname, extname, join, resolve } from "node:path";
+import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ViteDevServer } from "vite";
 import type { ChatMessageInput, RunRequestInput, RunSummary } from "../shared/types.js";
@@ -198,9 +198,21 @@ async function createViteServer(packageRoot: string): Promise<ViteDevServer> {
 
 async function serveStatic(packageRoot: string, request: IncomingMessage, response: ServerResponse) {
   const requestUrl = new URL(request.url ?? "/", "http://127.0.0.1");
-  const staticRoot = join(packageRoot, "dist");
-  const candidate = resolve(staticRoot, `.${decodeURIComponent(requestUrl.pathname)}`);
-  const filePath = candidate.startsWith(staticRoot) ? candidate : join(staticRoot, "index.html");
+  const staticRoot = resolve(packageRoot, "dist");
+  // 修复路径穿越前缀绕过与未捕获的 URIError：
+  // 1) decodeURIComponent 遇到非法 % 序列时返回 404，避免抛出未处理异常；
+  // 2) 使用 relative() 校验边界，防止 ../dist-other/... 命中 startsWith(staticRoot)。
+  let decodedPathname: string;
+  try {
+    decodedPathname = decodeURIComponent(requestUrl.pathname);
+  } catch {
+    sendNotFound(response);
+    return;
+  }
+  const candidate = resolve(staticRoot, `.${decodedPathname}`);
+  const rel = relative(staticRoot, candidate);
+  const insideRoot = rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+  const filePath = insideRoot ? candidate : join(staticRoot, "index.html");
   const resolvedPath = await resolveStaticPath(filePath, staticRoot);
   if (!resolvedPath) {
     sendNotFound(response);

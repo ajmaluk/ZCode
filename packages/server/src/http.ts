@@ -297,7 +297,14 @@ async function resolveStaticFile(
 ): Promise<string | null> {
   const root = resolve(staticRoot);
   const normalizedPathname = pathname === "/" ? "/index.html" : pathname;
-  const relativePath = decodeURIComponent(normalizedPathname).replace(/^\/+/, "");
+  // 修复非法 percent-encoding 触发未捕获 URIError 导致 500：解码失败按未命中返回 null（404）。
+  let decodedPathname: string;
+  try {
+    decodedPathname = decodeURIComponent(normalizedPathname);
+  } catch {
+    return null;
+  }
+  const relativePath = decodedPathname.replace(/^\/+/, "");
   // 盘符路径必须在 resolve 之前拦截（含 %3A 解码后的形式），否则 Windows 上会解析到
   // 静态根所在盘之外的路径；直接 404，也不进入 SPA fallback。
   if (isPathDriveQualified(relativePath)) {

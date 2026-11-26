@@ -64,36 +64,10 @@ export function ResumeWorkflowRunToolCallBlock(context: ToolCallBlockRenderConte
   );
 
   const onOpenWorkflowRun = context.onOpenWorkflowRun;
-
-  // —— run 态：紧凑可点卡（与 CreateWorkflow 共享组件，语义见组件头注释）——
-  if (context.workflowRun !== undefined) {
-    const runStatusLabel = intl.formatMessage({
-      id: `chat.toolCall.workflow.run.status.${context.workflowRun.status}`,
-    });
-    const runStepsLabel = intl.formatMessage(
-      { id: "chat.toolCall.workflow.card.steps" },
-      { done: context.workflowRun.nodesSettled, total: context.workflowRun.nodesTotal },
-    );
-    return (
-      <WorkflowRunCompactCard
-        ariaLabel={kindLabel}
-        icon={RESUME_WORKFLOW_RUN_TOOL_ICON}
-        labelText={kindLabel}
-        primaryText={runDisplay?.runId ?? context.workflowRun.runId}
-        workflowRun={context.workflowRun}
-        statusLabel={runStatusLabel}
-        stepsLabel={runStepsLabel}
-        onOpen={onOpenWorkflowRun !== undefined ? () => onOpenWorkflowRun({}) : undefined}
-        showIcon={context.showIcon !== false}
-      >
-        {snapshotNotice}
-      </WorkflowRunCompactCard>
-    );
-  }
-
-  // —— 折叠态：ToolLayout + 状态点词 + 展开说明 ——
   const runId = runDisplay?.runId;
 
+  // 修复 rules-of-hooks：所有 hooks 必须在早返回之前无条件调用，避免 workflowRun 从 undefined
+  // 切换为已加载时 hook 数量变化导致 React 渲染崩溃。
   const primaryText = useMemo(
     () =>
       runId === undefined ? undefined : (
@@ -143,6 +117,34 @@ export function ResumeWorkflowRunToolCallBlock(context: ToolCallBlockRenderConte
       </p>
     );
   }, [hintLabel, runDisplay, toolCall.output]);
+
+  // —— run 态：紧凑可点卡（与 CreateWorkflow 共享组件，语义见组件头注释）——
+  if (context.workflowRun !== undefined) {
+    const runStatusLabel = intl.formatMessage({
+      id: `chat.toolCall.workflow.run.status.${context.workflowRun.status}`,
+    });
+    const runStepsLabel = intl.formatMessage(
+      { id: "chat.toolCall.workflow.card.steps" },
+      { done: context.workflowRun.nodesSettled, total: context.workflowRun.nodesTotal },
+    );
+    return (
+      <WorkflowRunCompactCard
+        ariaLabel={kindLabel}
+        icon={RESUME_WORKFLOW_RUN_TOOL_ICON}
+        labelText={kindLabel}
+        primaryText={runDisplay?.runId ?? context.workflowRun.runId}
+        workflowRun={context.workflowRun}
+        statusLabel={runStatusLabel}
+        stepsLabel={runStepsLabel}
+        onOpen={onOpenWorkflowRun !== undefined ? () => onOpenWorkflowRun({}) : undefined}
+        showIcon={context.showIcon !== false}
+      >
+        {snapshotNotice}
+      </WorkflowRunCompactCard>
+    );
+  }
+
+  // —— 折叠态：ToolLayout + 状态点词 + 展开说明 ——
 
   const hasDetails =
     runDisplay !== undefined ||
